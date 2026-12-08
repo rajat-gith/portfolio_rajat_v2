@@ -1,0 +1,297 @@
+// ─── Config ──────────────────────────────────────────────────────────────────
+// Values come from .env (see .env.example). Never hardcode credentials here.
+const env = import.meta.env;
+
+const BASE_URL = (env.VITE_CMS_BASE_URL || "").replace(/\/+$/, "");
+const API_KEY = env.VITE_CMS_API_KEY || "";
+const API_SECRET = env.VITE_CMS_API_SECRET || "";
+const TIMEOUT_MS = Number(env.VITE_CMS_TIMEOUT_MS) || 60000;
+
+const isPlaceholder = (v) => !v || /^YOUR_/i.test(v);
+
+export const isApiConfigured =
+	!isPlaceholder(BASE_URL) && !isPlaceholder(API_KEY) && !isPlaceholder(API_SECRET);
+
+if (!isApiConfigured) {
+	console.warn(
+		"[api] CMS API is not configured. Set VITE_CMS_BASE_URL, VITE_CMS_API_KEY and " +
+			"VITE_CMS_API_SECRET in .env (see .env.example), then restart the dev server.",
+	);
+}
+
+// ─── Core Fetcher ─────────────────────────────────────────────────────────────
+// All API calls go through here. Resolves to { data, error } and never throws.
+// Identical in-flight/successful requests are shared, so two sections asking
+// for the same module (e.g. Hero + Contact → socialProfile) hit the API once.
+const cache = new Map();
+
+async function request(module) {
+	if (!isApiConfigured) {
+		return { data: null, error: "CMS API is not configured" };
+	}
+
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+	try {
+		const res = await fetch(`${BASE_URL}/${module}`, {
+			method: "GET",
+			headers: {
+				"Content-Type": "application/json",
+				Accept: "application/json",
+				"X-API-Key": API_KEY,
+				"X-API-Secret": API_SECRET,
+			},
+			signal: controller.signal,
+		});
+
+		const json = await res.json().catch(() => null);
+
+		if (!res.ok) {
+			const detail = json?.message || json?.error || res.statusText;
+			throw new Error(`API error ${res.status}: ${detail}`);
+		}
+
+		// The backend may wrap data in { data: ... } or return it directly.
+		const payload = json?.data !== undefined ? json.data : json;
+		return { data: payload, error: null };
+	} catch (err) {
+		const message =
+			err.name === "AbortError" ? `Request timed out after ${TIMEOUT_MS}ms` : err.message;
+		console.error(`[api] /${module} failed:`, message);
+		return { data: null, error: message };
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+function apiFetch(module) {
+	if (!cache.has(module)) {
+		const p = request(module).then((res) => {
+			if (res.error) cache.delete(module); // allow retry on next mount
+			return res;
+		});
+		cache.set(module, p);
+	}
+	return cache.get(module);
+}
+
+// ─── Normalisers ──────────────────────────────────────────────────────────────
+// The cms-backend public API returns camelCase, partly nested objects
+// (e.g. experience.period.startDate, education.grades.value). Components use
+// the flat shapes produced below, so payload changes only need fixing here.
+
+const toArray = (v) => {
+	if (Array.isArray(v)) return v.filter((x) => x !== null && x !== undefined && x !== "");
+	if (typeof v === "string" && v.trim()) return v.split(",").map((s) => s.trim()).filter(Boolean);
+	return [];
+};
+
+const asList = (payload) => (Array.isArray(payload) ? payload : payload ? [payload] : []);
+
+// Projects use `id`; extras use `Id` on older backend deployments.
+const withId = (item, i) => ({ ...item, _id: item._id ?? item.id ?? item.Id ?? `item-${i}` });
+
+const mapList = (fn) => (res) =>
+	res.data === null ? res : { ...res, data: asList(res.data).map((x, i) => fn(withId(x, i))) };
+
+// GET /profile → { _id, first_name, last_name, about, profilePhoto, location:{country,state,city},
+//                  email, phone, githubURL, linkedinURL, otherLinks, role }
+// Note: `role` is the CMS account role (e.g. "admin"), not a job title.
+function normalizeProfile(p) {
+	return {
+		_id: p._id,
+		first_name: p.first_name ?? "",
+		last_name: p.last_name ?? "",
+		about: p.about ?? "",
+		profilePhoto: p.profilePhoto || null,
+		location: p.location && typeof p.location === "object" ? p.location : {},
+		email: p.email || null,
+		phone: p.phone || null,
+		githubURL: p.githubURL || null,
+		linkedinURL: p.linkedinURL || null,
+	};
+}
+
+// GET /socialProfile → [{ isPublic, socials: { email, phone, github:{url}, linkedin:{url}, ... } }]
+function normalizeSocial(list, profile) {
+	const entries = asList(list);
+	const entry = entries.find((e) => e.isPublic !== false) ?? entries[0];
+	const s = entry?.socials ?? {};
+	const url = (k) => s[k]?.url || null;
+	return {
+		email: s.email || profile?.email || null,
+		phone: s.phone || profile?.phone || null,
+		github_url: url("github") || profile?.githubURL || null,
+		linkedin_url: url("linkedin") || profile?.linkedinURL || null,
+		twitter_url: url("twitter"),
+		website_url: url("website"),
+		medium_url: url("medium"),
+		devto_url: url("devto"),
+		youtube_url: url("youtube"),
+		instagram_url: url("instagram"),
+	};
+}
+
+// { title, company, location, employmentType, period:{startDate,endDate,ongoing}, description, technologiesUsed }
+const normalizeExperience = (e) => ({
+	_id: e._id,
+	title: e.title ?? "",
+	company: e.company ?? "",
+	location: e.location ?? "",
+	employment_type: e.employmentType ?? "",
+	start_date: e.period?.startDate ?? null,
+	end_date: e.period?.endDate ?? null,
+	ongoing: Boolean(e.period?.ongoing),
+	description: e.description ?? "",
+	technologiesUsed: toArray(e.technologiesUsed),
+});
+
+// { name, level: Beginner|Intermediate|Advanced, category }
+const normalizeSkill = (s) => ({
+	_id: s._id,
+	name: s.name ?? "",
+	level: s.level ?? "",
+	category: s.category || "Other",
+});
+
+// { id, title, description, technologies, projectType, repositoryLink, liveDemoLink,
+//   achievements, duration:{startDate,endDate,isOngoing}, createdAt }
+const normalizeProject = (p) => ({
+	_id: p._id,
+	title: p.title ?? "",
+	description: p.description ?? "",
+	project_type: p.projectType ?? "",
+	is_ongoing: Boolean(p.duration?.isOngoing),
+	technologies: toArray(p.technologies),
+	achievements: toArray(p.achievements),
+	repository_link: p.repositoryLink || null,
+	live_demo_link: p.liveDemoLink || null,
+	created_at: p.createdAt ?? p.duration?.startDate ?? null,
+});
+
+// { title, content, tags, author:{name}, coverImage, isPublished, publishedAt, createdAt }
+const normalizeBlog = (b) => ({
+	_id: b._id,
+	title: b.title ?? "",
+	content: b.content ?? "",
+	tags: toArray(b.tags),
+	author_name: b.author?.name ?? "",
+	cover_image: b.coverImage || null,
+	is_published: Boolean(b.isPublished),
+	published_at: b.publishedAt ?? b.createdAt ?? null,
+});
+
+// { courseName, institute, degree, periodOfCourse:{startDate,endDate,isOngoing},
+//   courseworks, skills, grades:{type,value} }
+const normalizeEducation = (e) => ({
+	_id: e._id,
+	degree: e.degree ?? "",
+	course_name: e.courseName ?? "",
+	institute: e.institute ?? "",
+	start_date: e.periodOfCourse?.startDate ?? null,
+	end_date: e.periodOfCourse?.endDate ?? null,
+	is_ongoing: Boolean(e.periodOfCourse?.isOngoing),
+	grade_type: e.grades?.type ?? "",
+	grade_value: e.grades?.value ?? "",
+	courseworks: toArray(e.courseworks),
+	description: e.description ?? "",
+});
+
+// { name, issuingOrganization, issueDate, expirationDate, isExpired, credentialId, credentialURL }
+const normalizeCertification = (c) => ({
+	_id: c._id,
+	name: c.name ?? "",
+	issuer: c.issuingOrganization ?? "",
+	date: c.issueDate ?? null,
+	credential_url: c.credentialURL || null,
+	is_expired: Boolean(c.isExpired),
+});
+
+// ── Extras (/extra/*): the backend returns DB rows converted to camelCase ──
+
+// { title, issuer, dateReceived, description, certificateLink, category, location }
+const normalizeAward = (a) => ({
+	_id: a._id,
+	title: a.title ?? "",
+	issuer: a.issuer ?? "",
+	date: a.dateReceived ?? null,
+	description: a.description ?? "",
+	link: a.certificateLink || null,
+	category: a.category ?? "",
+	location: a.location ?? "",
+});
+
+// { title, organization, position, startDate, endDate, isOngoing, description, location }
+const normalizeExtracurricular = (e) => ({
+	_id: e._id,
+	title: e.title ?? "",
+	organization: e.organization ?? "",
+	position: e.position ?? "",
+	start_date: e.startDate ?? null,
+	end_date: e.endDate ?? null,
+	is_ongoing: Boolean(e.isOngoing),
+	description: e.description ?? "",
+	location: e.location ?? "",
+});
+
+// { name, proficiency, certification }
+const normalizeLanguage = (l) => ({
+	_id: l._id,
+	name: l.name ?? "",
+	proficiency: l.proficiency ?? "",
+	certification: l.certification ?? "",
+});
+
+// { title, description, category, icon }
+const normalizeInterest = (i) => ({
+	_id: i._id,
+	title: i.title ?? "",
+	description: i.description ?? "",
+	category: i.category ?? "",
+	icon: i.icon ?? "",
+});
+
+// { role, organization, cause, startDate, endDate, isOngoing, description, location, website }
+const normalizeVolunteering = (v) => ({
+	_id: v._id,
+	role: v.role ?? "",
+	organization: v.organization ?? "",
+	cause: v.cause ?? "",
+	start_date: v.startDate ?? null,
+	end_date: v.endDate ?? null,
+	is_ongoing: Boolean(v.isOngoing),
+	description: v.description ?? "",
+	location: v.location ?? "",
+	website: v.website || null,
+});
+
+// ─── Public API Functions ─────────────────────────────────────────────────────
+// Each function maps to:  GET <BASE_URL>/<module>
+
+export const getUserDetails = () =>
+	apiFetch("profile").then((res) =>
+		res.data ? { ...res, data: normalizeProfile(res.data) } : res,
+	);
+
+// Merges the social profile with contact links stored on the user profile, so
+// contact details still show if /socialProfile is empty or fails.
+export const getSocialProfiles = async () => {
+	const [social, profile] = await Promise.all([apiFetch("socialProfile"), getUserDetails()]);
+	if (social.error && !profile.data) return { data: null, error: social.error };
+	return { data: normalizeSocial(social.data, profile.data), error: null };
+};
+
+export const getExperience = () => apiFetch("experience").then(mapList(normalizeExperience));
+export const getSkills = () => apiFetch("skill").then(mapList(normalizeSkill));
+export const getProjects = () => apiFetch("project").then(mapList(normalizeProject));
+export const getBlogs = () => apiFetch("blog").then(mapList(normalizeBlog));
+export const getEducation = () => apiFetch("education").then(mapList(normalizeEducation));
+export const getCertifications = () => apiFetch("certification").then(mapList(normalizeCertification));
+export const getVolunteering = () => apiFetch("extra/volunteering").then(mapList(normalizeVolunteering));
+// "awardHonors": the documented "award-honors" returns 400 on backend versions
+// before the public-API allowlist; this alias works on old and new versions.
+export const getAwards = () => apiFetch("extra/awardHonors").then(mapList(normalizeAward));
+export const getExtracurriculars = () => apiFetch("extra/extracurricular").then(mapList(normalizeExtracurricular));
+export const getLanguages = () => apiFetch("extra/languages").then(mapList(normalizeLanguage));
+export const getInterests = () => apiFetch("extra/interests").then(mapList(normalizeInterest));
