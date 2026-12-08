@@ -12,6 +12,7 @@ import Contact from './components/Contact'
 import GameHub from './components/games/GameHub'
 import Footer from './components/Footer'
 import { BackToTop, VisitorBadge } from './components/Floating'
+import AskAI from './components/AskAI'
 
 export default function App() {
   return (
@@ -72,6 +73,7 @@ export default function App() {
       <Footer />
       <BackToTop />
       <VisitorBadge />
+      <AskAI />
     </ThemeProvider>
   )
 }

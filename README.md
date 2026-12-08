@@ -5,6 +5,7 @@ A modern personal portfolio built with **React (Vite)** + **Tailwind CSS**.
 ## Features
 
 - 🌗 Dark / Light mode (respects system preference)
+- ✨ "Ask AI about me" chat, answered from the CMS profile data
 - 📡 Content served by the CMS backend public API (`/src/services/api.js`)
 - 🎨 Scroll-triggered fade-in animations
 - 📊 Scroll progress indicator
@@ -52,6 +53,7 @@ All content comes from the cms-backend **public** endpoints. Set these in `.env`
 | `VITE_CMS_API_KEY`    | Sent as the `X-API-Key` header                  |
 | `VITE_CMS_API_SECRET` | Sent as the `X-API-Secret` header               |
 | `VITE_CMS_TIMEOUT_MS` | Optional request timeout (default 60000)        |
+| `VITE_CMS_ASK_URL`    | Optional Ask AI endpoint (see below)            |
 
 Restart `npm run dev` after editing `.env`. For production builds, set the same
 variables in your hosting provider's environment settings before `npm run build`.
@@ -76,6 +78,23 @@ Endpoints used (`GET <VITE_CMS_BASE_URL>/<module>`):
 | `extra/award-honors`    | Beyond the code (awards)     |
 | `extra/languages`       | Beyond the code (languages)  |
 | `extra/interests`       | Beyond the code (interests)  |
+
+### Ask AI about me
+
+The floating **✨ Ask AI** button (and the hero's "Ask AI about me" button) opens a
+chat that sends visitor questions to the CMS:
+
+```
+POST <host>/ai-copilot/ask      body: { "question": "..." }   (max 2000 chars)
+→ { data: { answer, sources: [{ section, title, snippet, relevance_score }], confidence } }
+```
+
+It uses the same `X-API-Key` / `X-API-Secret` headers. The CMS proxies it to the
+ai-portfolio-copilot RAG service, which answers only from the profile's indexed
+data. Run **Sync** in the CMS dashboard after editing content so answers stay current.
+The URL defaults to `VITE_CMS_BASE_URL` with `/public` replaced by `/ai-copilot/ask`;
+set `VITE_CMS_ASK_URL` to override it. Low-confidence answers are flagged in the UI,
+and rate limits (429) and cold-start timeouts show friendly retry messages.
 
 The backend must allow this site's origin via CORS: set `CORS_ALLOWED_ORIGINS`
 (comma-separated) on cms-backend, e.g. `https://your-portfolio.com`.
@@ -107,6 +126,7 @@ src/
 │   ├── Contact.jsx
 │   ├── Footer.jsx
 │   ├── Floating.jsx      # BackToTop + VisitorBadge
+│   ├── AskAI.jsx         # "Ask AI about me" chat widget
 │   ├── ScrollProgress.jsx
 │   └── Skeleton.jsx
 ├── context/

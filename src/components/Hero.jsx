@@ -1,6 +1,7 @@
 import { useFetch } from '../hooks/useFetch'
 import { useFadeIn } from '../hooks/useFadeIn'
-import { getUserDetails, getSocialProfiles, getExperience } from '../services/api'
+import { getUserDetails, getSocialProfiles, getExperience, isApiConfigured } from '../services/api'
+import { openAskAI } from './AskAI'
 import { Skeleton } from './Skeleton'
 import { RichText } from './RichText'
 
@@ -83,6 +84,15 @@ export default function Hero() {
             >
               Get in Touch
             </a>
+            {isApiConfigured && (
+              <button
+                type="button"
+                onClick={() => openAskAI()}
+                className="px-6 py-3 border border-accent/40 text-accent text-sm font-semibold rounded-xl hover:bg-accent/10 transition-colors btn-click"
+              >
+                ✨ Ask AI about me
+              </button>
+            )}
           </div>
 
           {/* Social links */}

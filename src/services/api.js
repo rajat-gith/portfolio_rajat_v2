@@ -25,23 +25,25 @@ if (!isApiConfigured) {
 // for the same module (e.g. Hero + Contact → socialProfile) hit the API once.
 const cache = new Map();
 
-async function request(module) {
+// Resolves to { data, error, status, retryAfterSeconds } and never throws.
+async function callApi(url, { method = "GET", body } = {}) {
 	if (!isApiConfigured) {
-		return { data: null, error: "CMS API is not configured" };
+		return { data: null, error: "CMS API is not configured", status: 0 };
 	}
 
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
 	try {
-		const res = await fetch(`${BASE_URL}/${module}`, {
-			method: "GET",
+		const res = await fetch(url, {
+			method,
 			headers: {
 				"Content-Type": "application/json",
 				Accept: "application/json",
 				"X-API-Key": API_KEY,
 				"X-API-Secret": API_SECRET,
 			},
+			body: body === undefined ? undefined : JSON.stringify(body),
 			signal: controller.signal,
 		});
 
@@ -49,21 +51,32 @@ async function request(module) {
 
 		if (!res.ok) {
 			const detail = json?.message || json?.error || res.statusText;
-			throw new Error(`API error ${res.status}: ${detail}`);
+			const err = new Error(`API error ${res.status}: ${detail}`);
+			err.status = res.status;
+			err.retryAfterSeconds =
+				Number(json?.retryAfterSeconds ?? res.headers.get("Retry-After")) || null;
+			throw err;
 		}
 
 		// The backend may wrap data in { data: ... } or return it directly.
 		const payload = json?.data !== undefined ? json.data : json;
-		return { data: payload, error: null };
+		return { data: payload, error: null, status: res.status };
 	} catch (err) {
-		const message =
-			err.name === "AbortError" ? `Request timed out after ${TIMEOUT_MS}ms` : err.message;
-		console.error(`[api] /${module} failed:`, message);
-		return { data: null, error: message };
+		const timedOut = err.name === "AbortError";
+		const message = timedOut ? `Request timed out after ${TIMEOUT_MS}ms` : err.message;
+		console.error(`[api] ${method} ${url.replace(BASE_URL, "")} failed:`, message);
+		return {
+			data: null,
+			error: message,
+			status: timedOut ? 408 : err.status ?? 0,
+			retryAfterSeconds: err.retryAfterSeconds ?? null,
+		};
 	} finally {
 		clearTimeout(timer);
 	}
 }
+
+const request = (module) => callApi(`${BASE_URL}/${module}`);
 
 function apiFetch(module) {
 	if (!cache.has(module)) {
@@ -295,3 +308,41 @@ export const getAwards = () => apiFetch("extra/awardHonors").then(mapList(normal
 export const getExtracurriculars = () => apiFetch("extra/extracurricular").then(mapList(normalizeExtracurricular));
 export const getLanguages = () => apiFetch("extra/languages").then(mapList(normalizeLanguage));
 export const getInterests = () => apiFetch("extra/interests").then(mapList(normalizeInterest));
+
+// ─── Ask AI about the profile ─────────────────────────────────────────────────
+// POST <host>/ai-copilot/ask  { question }  (same X-API-Key / X-API-Secret)
+// The CMS proxies to the ai-portfolio-copilot RAG service, which answers only
+// from the profile's indexed data. Not cached: every question is a new call.
+// The route lives beside /public, not under it, so by default it is derived
+// from VITE_CMS_BASE_URL; set VITE_CMS_ASK_URL to point elsewhere.
+export const ASK_URL = (
+	env.VITE_CMS_ASK_URL || `${BASE_URL.replace(/\/public$/i, "")}/ai-copilot/ask`
+).replace(/\/+$/, "");
+
+// Mirrors the copilot service's AskRequest limit.
+export const ASK_MAX_LENGTH = 2000;
+
+// { answer, sources:[{section,title,snippet,relevance_score}], confidence, context_mode }
+const normalizeAnswer = (a) => ({
+	answer: typeof a?.answer === "string" ? a.answer : "",
+	sources: asList(a?.sources).map((s) => ({
+		section: s.section ?? "",
+		title: s.title ?? "",
+		snippet: s.snippet ?? "",
+		score: typeof s.relevance_score === "number" ? s.relevance_score : null,
+	})),
+	// "grounded" or "low_confidence"
+	lowConfidence: a?.confidence === "low_confidence",
+});
+
+// Resolves to { data, error, status, retryAfterSeconds }; data is normalised.
+export async function askAboutUser(question) {
+	const q = typeof question === "string" ? question.trim() : "";
+	if (!q) return { data: null, error: "Please type a question.", status: 400 };
+	if (q.length > ASK_MAX_LENGTH) {
+		return { data: null, error: `Questions can be up to ${ASK_MAX_LENGTH} characters.`, status: 400 };
+	}
+
+	const res = await callApi(ASK_URL, { method: "POST", body: { question: q } });
+	return res.data ? { ...res, data: normalizeAnswer(res.data) } : res;
+}

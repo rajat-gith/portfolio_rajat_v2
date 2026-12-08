@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getVisitorCount, formatCount } from '../utils/visitors'
+import { isApiConfigured } from '../services/api'
+
+// The Ask AI launcher sits in the bottom-right corner when the API is set up.
+const backToTopOffset = isApiConfigured ? 'bottom-20' : 'bottom-5'
 
 export function BackToTop() {
   const [visible, setVisible] = useState(false)
@@ -13,7 +17,7 @@ export function BackToTop() {
   return (
     <button
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      className={`fixed bottom-5 right-5 z-50 w-11 h-11 rounded-xl bg-accent text-white flex items-center justify-center shadow-lg hover:-translate-y-0.5 transition-all duration-200 btn-click ${
+      className={`fixed ${backToTopOffset} right-5 z-50 w-11 h-11 rounded-xl bg-accent text-white flex items-center justify-center shadow-lg hover:-translate-y-0.5 transition-all duration-200 btn-click ${
         visible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
       }`}
       aria-label="Back to top"
