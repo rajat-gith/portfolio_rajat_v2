@@ -1,21 +1,22 @@
 // ─── Config ──────────────────────────────────────────────────────────────────
-// Values come from .env (see .env.example). Never hardcode credentials here.
-const env = import.meta.env;
+// The browser only talks to this site's own /api routes. They add the CMS key
+// and secret on the server (api/_lib/cms-proxy.js), so no credential is ever
+// part of this bundle. Never read CMS_* values here.
+const CMS_URL = "/api/cms";
+const ASK_URL = "/api/ask";
 
-const BASE_URL = (env.CMS_BASE_URL || "").replace(/\/+$/, "");
-const API_KEY = env.CMS_API_KEY || "";
-const API_SECRET = env.CMS_API_SECRET || "";
-const TIMEOUT_MS = Number(env.CMS_TIMEOUT_MS) || 60000;
+// A little longer than the server's own 55s limit, so its clearer 504 usually
+// arrives first. The CMS can take up to a minute to wake from a cold start.
+const TIMEOUT_MS = 65000;
 
-const isPlaceholder = (v) => !v || /^YOUR_/i.test(v);
-
-export const isApiConfigured =
-	!isPlaceholder(BASE_URL) && !isPlaceholder(API_KEY) && !isPlaceholder(API_SECRET);
+// A build-time yes/no from vite.config.js: is the CMS set up on the server?
+export const isApiConfigured = __CMS_CONFIGURED__;
 
 if (!isApiConfigured) {
 	console.warn(
 		"[api] CMS API is not configured. Set CMS_BASE_URL, CMS_API_KEY and " +
-			"CMS_API_SECRET in .env (see .env.example), then restart the dev server.",
+			"CMS_API_SECRET in .env (or in Vercel's environment variables), then " +
+			"restart the dev server or redeploy.",
 	);
 }
 
@@ -37,12 +38,10 @@ async function callApi(url, { method = "GET", body } = {}) {
 	try {
 		const res = await fetch(url, {
 			method,
-			headers: {
-				"Content-Type": "application/json",
-				Accept: "application/json",
-				"X-API-Key": API_KEY,
-				"X-API-Secret": API_SECRET,
-			},
+			headers:
+				body === undefined
+					? { Accept: "application/json" }
+					: { Accept: "application/json", "Content-Type": "application/json" },
 			body: body === undefined ? undefined : JSON.stringify(body),
 			signal: controller.signal,
 		});
@@ -64,7 +63,7 @@ async function callApi(url, { method = "GET", body } = {}) {
 	} catch (err) {
 		const timedOut = err.name === "AbortError";
 		const message = timedOut ? `Request timed out after ${TIMEOUT_MS}ms` : err.message;
-		console.error(`[api] ${method} ${url.replace(BASE_URL, "")} failed:`, message);
+		console.error(`[api] ${method} ${url} failed:`, message);
 		return {
 			data: null,
 			error: message,
@@ -76,7 +75,7 @@ async function callApi(url, { method = "GET", body } = {}) {
 	}
 }
 
-const request = (module) => callApi(`${BASE_URL}/${module}`);
+const request = (module) => callApi(`${CMS_URL}?m=${encodeURIComponent(module)}`);
 
 // ─── Stale-while-revalidate ───────────────────────────────────────────────────
 // The CMS runs on a free tier and can take up to a minute to wake up. The last
@@ -335,7 +334,9 @@ const normalizeVolunteering = (v) => ({
 });
 
 // ─── Public API Functions ─────────────────────────────────────────────────────
-// Each function maps to:  GET <BASE_URL>/<module>
+// Each function maps to  GET /api/cms?m=<module>, which the server forwards to
+// GET <CMS_BASE_URL>/<module>. New modules must also be added to MODULES in
+// api/_lib/cms-proxy.js.
 
 export const getUserDetails = () =>
 	apiFetch("profile").then((res) =>
@@ -365,17 +366,13 @@ export const getLanguages = () => apiFetch("extra/languages").then(mapList(norma
 export const getInterests = () => apiFetch("extra/interests").then(mapList(normalizeInterest));
 
 // ─── Ask AI about the profile ─────────────────────────────────────────────────
-// POST <host>/ai-copilot/ask  { question }  (same X-API-Key / X-API-Secret)
-// The CMS proxies to the ai-portfolio-copilot RAG service, which answers only
-// from the profile's indexed data. Not cached: every question is a new call.
-// The route lives beside /public, not under it, so by default it is derived
-// from CMS_BASE_URL; set CMS_ASK_URL to point elsewhere.
-export const ASK_URL = (
-	env.CMS_ASK_URL || `${BASE_URL.replace(/\/public$/i, "")}/ai-copilot/ask`
-).replace(/\/+$/, "");
+// POST /api/ask  { question }. The server checks it, rate-limits it and
+// forwards it to the CMS's /ai-copilot/ask, which proxies to the
+// ai-portfolio-copilot RAG service. That service answers only from the
+// profile's indexed data. Not cached: every question is a new call.
 
-// Mirrors the copilot service's AskRequest limit.
-export const ASK_MAX_LENGTH = 2000;
+// Same limit as the server (ASK_MAX_LENGTH in api/_lib/cms-proxy.js).
+export const ASK_MAX_LENGTH = 500;
 
 // { answer, sources:[{section,title,snippet,relevance_score}], confidence, context_mode }
 const normalizeAnswer = (a) => ({

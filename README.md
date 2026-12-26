@@ -60,23 +60,45 @@ npm run dev
 
 ## CMS API configuration
 
-All content comes from the cms-backend **public** endpoints. Set these in `.env`:
+All content comes from the cms-backend **public** endpoints. The browser never
+calls the CMS directly: it calls this site's own routes, and small server
+functions add the CMS key and secret, so no credential ever reaches visitors.
+
+```
+browser ──GET /api/cms?m=<module>──▶ api/cms.js ──GET <CMS_BASE_URL>/<module>──▶ CMS
+browser ──POST /api/ask {question}─▶ api/ask.js ──POST …/ai-copilot/ask────────▶ CMS
+```
+
+Both functions share `api/_lib/cms-proxy.js`. The Vite dev and preview servers
+serve the same routes (see `vite.config.js`), so `npm run dev` works the same way.
+
+Set these in `.env` locally, and in Vercel under **Project → Settings →
+Environment Variables** for deploys (then redeploy):
 
 | Variable              | Purpose                                         |
 |-----------------------|-------------------------------------------------|
 | `CMS_BASE_URL`   | Public API base, e.g. `https://<host>/public`   |
-| `CMS_API_KEY`    | Sent as the `X-API-Key` header                  |
-| `CMS_API_SECRET` | Sent as the `X-API-Secret` header               |
-| `CMS_TIMEOUT_MS` | Optional request timeout (default 60000)        |
+| `CMS_API_KEY`    | Sent as the `X-API-Key` header (server only)    |
+| `CMS_API_SECRET` | Sent as the `X-API-Secret` header (server only) |
+| `CMS_TIMEOUT_MS` | Optional CMS timeout, max 55000 (default 55000) |
 | `CMS_ASK_URL`    | Optional Ask AI endpoint (see below)            |
 
-Restart `npm run dev` after editing `.env`. For production builds, set the same
-variables in your hosting provider's environment settings before `npm run build`.
+> 🔒 These variables are server-side only. Never add `CMS_` to `envPrefix` in
+> `vite.config.js` or rename them to `VITE_*`: either would put the secret back
+> into the public JavaScript.
 
-> ⚠️ `CMS_*` values are embedded in the client bundle and visible to visitors.
-> Use a key/secret that only grants read access to `/public` endpoints.
+What the proxy enforces:
 
-Endpoints used (`GET <CMS_BASE_URL>/<module>`):
+- **Content (`/api/cms`)**: only the modules listed below (anything else → 404).
+  Successful responses are cached on Vercel's CDN for 5 minutes and served stale
+  for up to a day while refreshing, so visitors rarely wait for a cold CMS.
+  CMS edits show up within about 5 minutes.
+- **Ask AI (`/api/ask`)**: same-site requests only, questions up to 500
+  characters, and 6 questions a minute / 30 an hour per visitor (300 an hour in
+  total per server instance). These limits are kept in memory, so they are
+  best-effort; keep rate limits and a spending cap on the CMS as well.
+
+Modules (`GET /api/cms?m=<module>` → `GET <CMS_BASE_URL>/<module>`):
 
 | Module          | Section                 |
 |-----------------|-------------------------|
@@ -90,7 +112,7 @@ Endpoints used (`GET <CMS_BASE_URL>/<module>`):
 | `blog`          | Blog (published only)   |
 | `extra/volunteering`    | Beyond the code (activities) |
 | `extra/extracurricular` | Beyond the code (activities) |
-| `extra/award-honors`    | Beyond the code (awards)     |
+| `extra/awardHonors`     | Beyond the code (awards)     |
 | `extra/languages`       | Beyond the code (languages)  |
 | `extra/interests`       | Beyond the code (interests)  |
 
@@ -100,19 +122,20 @@ The floating **✨ Ask AI** button (and the hero's "Ask AI about me" button) ope
 chat that sends visitor questions to the CMS:
 
 ```
-POST <host>/ai-copilot/ask      body: { "question": "..." }   (max 2000 chars)
+POST /api/ask   body: { "question": "..." }   (max 500 chars)
+  → POST <host>/ai-copilot/ask   (server adds X-API-Key / X-API-Secret)
 → { data: { answer, sources: [{ section, title, snippet, relevance_score }], confidence } }
 ```
 
-It uses the same `X-API-Key` / `X-API-Secret` headers. The CMS proxies it to the
-ai-portfolio-copilot RAG service, which answers only from the profile's indexed
-data. Run **Sync** in the CMS dashboard after editing content so answers stay current.
-The URL defaults to `CMS_BASE_URL` with `/public` replaced by `/ai-copilot/ask`;
-set `CMS_ASK_URL` to override it. Low-confidence answers are flagged in the UI,
-and rate limits (429) and cold-start timeouts show friendly retry messages.
+The CMS proxies it to the ai-portfolio-copilot RAG service, which answers only
+from the profile's indexed data. Run **Sync** in the CMS dashboard after editing
+content so answers stay current. The CMS URL defaults to `CMS_BASE_URL` with
+`/public` replaced by `/ai-copilot/ask`; set `CMS_ASK_URL` to override it.
+Low-confidence answers are flagged in the UI, and rate limits (429) and
+cold-start timeouts show friendly retry messages.
 
-The backend must allow this site's origin via CORS: set `CORS_ALLOWED_ORIGINS`
-(comma-separated) on cms-backend, e.g. `https://your-portfolio.com`.
+Because all CMS calls now come from the server, the CMS no longer needs to allow
+this site's origin in CORS.
 
 Responses may be a bare value or wrapped as `{ data: ... }`. Each module is
 normalised in `api.js` so components always get consistent shapes. If a
