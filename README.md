@@ -49,19 +49,19 @@ All content comes from the cms-backend **public** endpoints. Set these in `.env`
 
 | Variable              | Purpose                                         |
 |-----------------------|-------------------------------------------------|
-| `VITE_CMS_BASE_URL`   | Public API base, e.g. `https://<host>/public`   |
-| `VITE_CMS_API_KEY`    | Sent as the `X-API-Key` header                  |
-| `VITE_CMS_API_SECRET` | Sent as the `X-API-Secret` header               |
-| `VITE_CMS_TIMEOUT_MS` | Optional request timeout (default 60000)        |
-| `VITE_CMS_ASK_URL`    | Optional Ask AI endpoint (see below)            |
+| `CMS_BASE_URL`   | Public API base, e.g. `https://<host>/public`   |
+| `CMS_API_KEY`    | Sent as the `X-API-Key` header                  |
+| `CMS_API_SECRET` | Sent as the `X-API-Secret` header               |
+| `CMS_TIMEOUT_MS` | Optional request timeout (default 60000)        |
+| `CMS_ASK_URL`    | Optional Ask AI endpoint (see below)            |
 
 Restart `npm run dev` after editing `.env`. For production builds, set the same
 variables in your hosting provider's environment settings before `npm run build`.
 
-> ⚠️ `VITE_*` values are embedded in the client bundle and visible to visitors.
+> ⚠️ `CMS_*` values are embedded in the client bundle and visible to visitors.
 > Use a key/secret that only grants read access to `/public` endpoints.
 
-Endpoints used (`GET <VITE_CMS_BASE_URL>/<module>`):
+Endpoints used (`GET <CMS_BASE_URL>/<module>`):
 
 | Module          | Section                 |
 |-----------------|-------------------------|
@@ -92,8 +92,8 @@ POST <host>/ai-copilot/ask      body: { "question": "..." }   (max 2000 chars)
 It uses the same `X-API-Key` / `X-API-Secret` headers. The CMS proxies it to the
 ai-portfolio-copilot RAG service, which answers only from the profile's indexed
 data. Run **Sync** in the CMS dashboard after editing content so answers stay current.
-The URL defaults to `VITE_CMS_BASE_URL` with `/public` replaced by `/ai-copilot/ask`;
-set `VITE_CMS_ASK_URL` to override it. Low-confidence answers are flagged in the UI,
+The URL defaults to `CMS_BASE_URL` with `/public` replaced by `/ai-copilot/ask`;
+set `CMS_ASK_URL` to override it. Low-confidence answers are flagged in the UI,
 and rate limits (429) and cold-start timeouts show friendly retry messages.
 
 The backend must allow this site's origin via CORS: set `CORS_ALLOWED_ORIGINS`

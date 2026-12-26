@@ -2,10 +2,10 @@
 // Values come from .env (see .env.example). Never hardcode credentials here.
 const env = import.meta.env;
 
-const BASE_URL = (env.VITE_CMS_BASE_URL || "").replace(/\/+$/, "");
-const API_KEY = env.VITE_CMS_API_KEY || "";
-const API_SECRET = env.VITE_CMS_API_SECRET || "";
-const TIMEOUT_MS = Number(env.VITE_CMS_TIMEOUT_MS) || 60000;
+const BASE_URL = (env.CMS_BASE_URL || "").replace(/\/+$/, "");
+const API_KEY = env.CMS_API_KEY || "";
+const API_SECRET = env.CMS_API_SECRET || "";
+const TIMEOUT_MS = Number(env.CMS_TIMEOUT_MS) || 60000;
 
 const isPlaceholder = (v) => !v || /^YOUR_/i.test(v);
 
@@ -14,8 +14,8 @@ export const isApiConfigured =
 
 if (!isApiConfigured) {
 	console.warn(
-		"[api] CMS API is not configured. Set VITE_CMS_BASE_URL, VITE_CMS_API_KEY and " +
-			"VITE_CMS_API_SECRET in .env (see .env.example), then restart the dev server.",
+		"[api] CMS API is not configured. Set CMS_BASE_URL, CMS_API_KEY and " +
+			"CMS_API_SECRET in .env (see .env.example), then restart the dev server.",
 	);
 }
 
@@ -314,9 +314,9 @@ export const getInterests = () => apiFetch("extra/interests").then(mapList(norma
 // The CMS proxies to the ai-portfolio-copilot RAG service, which answers only
 // from the profile's indexed data. Not cached: every question is a new call.
 // The route lives beside /public, not under it, so by default it is derived
-// from VITE_CMS_BASE_URL; set VITE_CMS_ASK_URL to point elsewhere.
+// from CMS_BASE_URL; set CMS_ASK_URL to point elsewhere.
 export const ASK_URL = (
-	env.VITE_CMS_ASK_URL || `${BASE_URL.replace(/\/public$/i, "")}/ai-copilot/ask`
+	env.CMS_ASK_URL || `${BASE_URL.replace(/\/public$/i, "")}/ai-copilot/ask`
 ).replace(/\/+$/, "");
 
 // Mirrors the copilot service's AskRequest limit.
