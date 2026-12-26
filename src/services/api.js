@@ -78,14 +78,63 @@ async function callApi(url, { method = "GET", body } = {}) {
 
 const request = (module) => callApi(`${BASE_URL}/${module}`);
 
-function apiFetch(module) {
-	if (!cache.has(module)) {
-		const p = request(module).then((res) => {
-			if (res.error) cache.delete(module); // allow retry on next mount
-			return res;
-		});
-		cache.set(module, p);
+// ─── Stale-while-revalidate ───────────────────────────────────────────────────
+// The CMS runs on a free tier and can take up to a minute to wake up. The last
+// good response for each module is kept in localStorage, so a returning
+// visitor sees content at once while a fresh copy loads. When the fresh copy
+// differs, subscribers (useFetch) re-read and the page updates in place.
+const STORE_PREFIX = "cms:v1:";
+const STORE_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+
+function readStored(module) {
+	try {
+		const raw = localStorage.getItem(STORE_PREFIX + module);
+		if (!raw) return null;
+		const { t, data } = JSON.parse(raw);
+		return Date.now() - t < STORE_MAX_AGE_MS ? data : null;
+	} catch {
+		return null;
 	}
+}
+
+function writeStored(module, data) {
+	try {
+		localStorage.setItem(STORE_PREFIX + module, JSON.stringify({ t: Date.now(), data }));
+	} catch {
+		/* storage full or unavailable: caching is best-effort */
+	}
+}
+
+const listeners = new Set();
+export const onCmsUpdate = (fn) => {
+	listeners.add(fn);
+	return () => listeners.delete(fn);
+};
+
+function apiFetch(module) {
+	if (cache.has(module)) return cache.get(module);
+
+	const stored = isApiConfigured ? readStored(module) : null;
+	const network = request(module).then((res) => {
+		if (res.error) {
+			// Keep serving the stored copy if there is one; otherwise allow a retry.
+			if (!stored) cache.delete(module);
+			return res;
+		}
+		writeStored(module, res.data);
+		if (stored) {
+			if (JSON.stringify(stored) !== JSON.stringify(res.data)) {
+				cache.set(module, Promise.resolve(res));
+				listeners.forEach((fn) => fn(module));
+			}
+		}
+		return res;
+	});
+
+	cache.set(
+		module,
+		stored ? Promise.resolve({ data: stored, error: null, status: 200, stale: true }) : network,
+	);
 	return cache.get(module);
 }
 
@@ -133,6 +182,8 @@ function normalizeSocial(list, profile) {
 	const s = entry?.socials ?? {};
 	const url = (k) => s[k]?.url || null;
 	return {
+		other_url: s.other?.url || null,
+		other_label: s.other?.platform || null,
 		email: s.email || profile?.email || null,
 		phone: s.phone || profile?.phone || null,
 		github_url: url("github") || profile?.githubURL || null,
@@ -175,6 +226,10 @@ const normalizeProject = (p) => ({
 	title: p.title ?? "",
 	description: p.description ?? "",
 	project_type: p.projectType ?? "",
+	role: p.role ?? "",
+	team_size: Number(p.teamSize) || null,
+	start_date: p.duration?.startDate ?? null,
+	end_date: p.duration?.endDate ?? null,
 	is_ongoing: Boolean(p.duration?.isOngoing),
 	technologies: toArray(p.technologies),
 	achievements: toArray(p.achievements),

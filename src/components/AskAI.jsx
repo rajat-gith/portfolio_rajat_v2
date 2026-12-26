@@ -209,27 +209,33 @@ export default function AskAI() {
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
         aria-controls="ask-ai-panel"
-        className={`fixed bottom-5 right-5 z-50 h-11 px-4 rounded-xl bg-accent text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-accent/30 hover:bg-accent-hover hover:-translate-y-0.5 transition-all duration-200 btn-click ${
+        className={`fixed bottom-5 right-5 z-50 h-10 pl-3 pr-4 border border-ink bg-ink text-light-bg dark:text-dark-bg text-sm font-semibold flex items-center gap-2.5 hover:bg-accent hover:border-accent transition-colors btn-click ${
           open ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
+        style={{ borderRadius: 3 }}
       >
-        <span aria-hidden="true">✨</span>
-        Ask AI
+        <span aria-hidden="true" className="relative flex w-2.5 h-2.5">
+          <span className="absolute inset-0 rounded-full bg-reactor/60 animate-ping" style={{ animationDuration: '2.4s' }} />
+          <span className="relative w-2.5 h-2.5 rounded-full bg-reactor" />
+        </span>
+        Ask VEDA
       </button>
 
       {/* Panel */}
       <div
         id="ask-ai-panel"
         role="dialog"
-        aria-label={`Ask AI ${about}`}
+        aria-label={`Ask VEDA ${about}`}
         className={`${open ? 'flex' : 'hidden'} fixed bottom-5 right-5 z-[60] w-[min(24rem,calc(100vw-2.5rem))] h-[min(36rem,calc(100dvh-6rem))] flex-col bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-2xl shadow-2xl overflow-hidden animate-fadeUp`}
       >
         {/* Header */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-light-border dark:border-dark-border">
-          <span className="w-9 h-9 rounded-xl bg-accent/10 text-accent flex items-center justify-center" aria-hidden="true">✨</span>
+          <span className="relative grid place-items-center w-9 h-9 rounded-full border border-ink/40" aria-hidden="true">
+            <span className="w-3 h-3 rounded-full bg-reactor ring-4 ring-reactor/20" />
+          </span>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 truncate">Ask AI {about}</p>
-            <p className="text-xs text-zinc-400 truncate">Answers come from this portfolio's content</p>
+            <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100 truncate">VEDA · onboard assistant</p>
+            <p className="text-xs text-zinc-400 truncate">Answers {about} from this portfolio's content</p>
           </div>
           {messages.length > 0 && !pending && (
             <button
@@ -253,7 +259,7 @@ export default function AskAI() {
           {messages.length === 0 && (
             <div>
               <p className="text-zinc-600 dark:text-zinc-400 leading-relaxed mb-4">
-                Hi! Ask me anything {about}: experience, skills, projects, education and more.
+                I'm VEDA, the assistant built into this suit. Ask me anything {about}: experience, skills, projects, education and more.
               </p>
               <div className="flex flex-col items-start gap-2">
                 {SUGGESTIONS.map(s => (

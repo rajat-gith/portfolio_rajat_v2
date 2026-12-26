@@ -1,60 +1,78 @@
+import colors from "tailwindcss/colors";
+import typography from "@tailwindcss/typography";
+
 /** @type {import('tailwindcss').Config} */
+
+// Colours that change between the light "drafting paper" and the dark
+// "workshop at night" themes are CSS variables (see index.css), so one class
+// like text-accent works in both.
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+
 export default {
 	content: ["./index.html", "./src/**/*.{js,jsx}"],
 	darkMode: "class",
 	theme: {
 		extend: {
+			// Drafted, crisp corners everywhere (games, chat, skeletons included).
+			borderRadius: {
+				lg: "3px",
+				xl: "4px",
+				"2xl": "5px",
+			},
 			fontFamily: {
 				display: ['"Instrument Serif"', "serif"],
 				body: ['"DM Sans"', "sans-serif"],
+				mono: ['"IBM Plex Mono"', "ui-monospace", "monospace"],
+				hand: ["Kalam", "cursive"],
 			},
 			colors: {
+				// Warm greys instead of the cool zinc scale, so every existing
+				// text-zinc-* sits naturally on paper.
+				zinc: colors.stone,
 				accent: {
-					DEFAULT: "#c8502a",
-					dim: "#c8502a22",
-					hover: "#b04422",
+					DEFAULT: v("accent"),
+					hover: v("accent-hover"),
 				},
+				gold: v("gold"),
+				reactor: v("reactor"),
+				turquoise: v("turquoise"),
+				ink: v("ink"),
 				dark: {
-					bg: "#161513",
-					bg2: "#1e1c19",
-					surface: "#242220",
-					border: "#2e2c28",
+					bg: "#12110f",
+					bg2: "#1a1815",
+					surface: "#1f1d19",
+					border: "#363129",
 				},
 				light: {
-					bg: "#f7f6f3",
-					bg2: "#eeecea",
-					surface: "#ffffff",
-					border: "#e2dfd8",
+					bg: "#f3efe6",
+					bg2: "#ebe5d8",
+					surface: "#fbf8f2",
+					border: "#d8cfbe",
 				},
 			},
 			typography: (theme) => ({
 				DEFAULT: {
 					css: {
 						maxWidth: "100%",
-						color: theme("colors.zinc.700"),
+						color: theme("colors.stone.700"),
 					},
 				},
 				invert: {
 					css: {
-						color: theme("colors.zinc.300"),
+						color: theme("colors.stone.300"),
 					},
 				},
 			}),
 			keyframes: {
 				fadeUp: {
-					"0%": { opacity: "0", transform: "translateY(20px)" },
+					"0%": { opacity: "0", transform: "translateY(10px)" },
 					"100%": { opacity: "1", transform: "translateY(0)" },
-				},
-				pulseRing: {
-					"0%, 100%": { opacity: "1", transform: "scale(1)" },
-					"50%": { opacity: "0.4", transform: "scale(0.8)" },
 				},
 			},
 			animation: {
-				fadeUp: "fadeUp 0.6s ease forwards",
-				pulse: "pulseRing 2s ease-in-out infinite",
+				fadeUp: "fadeUp 0.35s ease forwards",
 			},
 		},
 	},
-	plugins: [require("@tailwindcss/typography")],
+	plugins: [typography],
 };

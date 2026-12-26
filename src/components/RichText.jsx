@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { highlightMetrics } from "../utils/highlight";
 
 // A line starting with one of these (followed by a space) is a bullet point.
 const BULLET = /^\s*[•●▪‣◦·*\-–]\s+/;
@@ -45,29 +46,31 @@ const count = blocks =>
 
 // Renders multi-line CMS text: each line on its own line, and "•" lines as a
 // bullet list whose wrapped lines stay aligned. With `maxItems`, longer text is
-// cut short behind a "Show more" toggle.
-export function RichText({ text, className = "", maxItems }) {
+// cut short behind a "Show more" toggle. With `highlight`, achievement numbers
+// ("95%", "1,000+", "30-minute") get a marker stroke.
+export function RichText({ text, className = "", maxItems, highlight = false }) {
 	const [expanded, setExpanded] = useState(false);
 	if (!text) return null;
 
 	const blocks = parse(text);
 	const collapsible = maxItems && count(blocks) > maxItems;
 	const shown = collapsible && !expanded ? limit(blocks, maxItems) : blocks;
+	const fmt = highlight ? highlightMetrics : (t) => t;
 
 	return (
 		<div className={`space-y-2 ${className}`}>
 			{shown.map((b, i) =>
 				b.type === "text" ? (
-					<p key={i}>{b.text}</p>
+					<p key={i}>{fmt(b.text)}</p>
 				) : (
 					<ul key={i} className="space-y-1.5">
 						{b.items.map((item, j) => (
 							<li key={j} className="relative pl-4">
 								<span
 									aria-hidden="true"
-									className="absolute left-0 top-[0.65em] w-1.5 h-1.5 rounded-full bg-accent/70"
+									className="absolute left-0 top-[0.62em] w-2 h-px bg-accent"
 								/>
-								{item}
+								{fmt(item)}
 							</li>
 						))}
 					</ul>

@@ -1,26 +1,36 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFetch } from "../hooks/useFetch";
 import { useFadeIn } from "../hooks/useFadeIn";
 import { getBlogs } from "../services/api";
 import { Skeleton } from "./Skeleton";
 import { SectionStatus } from "./SectionStatus";
+import { SheetHeader } from "./Sheet";
 import { formatLongDate as formatDate } from "../utils/date";
 
 function BlogModal({ blog, onClose }) {
+	useEffect(() => {
+		const onKey = (e) => e.key === "Escape" && onClose();
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [onClose]);
+
 	return (
 		<div
 			className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
 			onClick={onClose}
 		>
 			<div
-				className="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl"
+				className="plate max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl"
+				role="dialog"
+				aria-modal="true"
+				aria-label={blog.title}
 				onClick={(e) => e.stopPropagation()}
 			>
 				{blog.cover_image && (
 					<img
 						src={blog.cover_image}
 						alt={blog.title}
-						className="w-full h-48 object-cover rounded-t-2xl"
+						className="w-full h-48 object-cover"
 					/>
 				)}
 				<div className="p-8">
@@ -28,13 +38,13 @@ function BlogModal({ blog, onClose }) {
 						{blog.tags.map((t) => (
 							<span
 								key={t}
-								className="chip bg-accent/10 text-accent text-xs py-0.5 px-2.5"
+								className="chip border border-ink/20 text-zinc-500"
 							>
-								{t}
+								#{t}
 							</span>
 						))}
 					</div>
-					<h2 className="font-display text-2xl md:text-3xl text-zinc-800 dark:text-zinc-100 mb-2 tracking-tight">
+					<h2 className="font-display text-3xl md:text-4xl text-ink mb-2 tracking-tight">
 						{blog.title}
 					</h2>
 					<p className="text-sm text-zinc-500 dark:text-zinc-400 mb-6">
@@ -48,7 +58,7 @@ function BlogModal({ blog, onClose }) {
 					/>
 					<button
 						onClick={onClose}
-						className="mt-8 px-5 py-2.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 rounded-xl text-sm font-medium hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors btn-click"
+						className="mt-8 btn-line"
 					>
 						← Close
 					</button>
@@ -63,8 +73,11 @@ function FeaturedBlog({ blog, onClick }) {
 	return (
 		<div
 			ref={ref}
-			className="fade-up bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-2xl overflow-hidden card-hover cursor-pointer mb-8"
+			className="fade-up drafted plate overflow-hidden cursor-pointer mb-8 group"
 			onClick={onClick}
+			onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onClick())}
+			role="button"
+			tabIndex={0}
 		>
 			{blog.cover_image && (
 				<img
@@ -73,26 +86,23 @@ function FeaturedBlog({ blog, onClick }) {
 					className="w-full h-52 object-cover"
 				/>
 			)}
-			<div className="p-7">
-				<div className="flex items-center gap-2 mb-3">
-					<span className="chip bg-accent/10 text-accent text-xs py-0.5 px-2.5">
-						Featured
-					</span>
-					{blog.tags.slice(0, 2).map((t) => (
-						<span
-							key={t}
-							className="chip bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 text-xs py-0.5 px-2.5"
-						>
-							{t}
-						</span>
-					))}
+			<div className="p-7 md:p-9 grid md:grid-cols-[1fr_auto] gap-6 items-end">
+				<div>
+					<p className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+						Latest entry · {formatDate(blog.published_at)}
+					</p>
+					<h3 className="mt-2 font-display text-4xl md:text-5xl leading-tight tracking-tight text-ink group-hover:text-accent transition-colors">
+						{blog.title}
+					</h3>
+					<div className="mt-4 flex flex-wrap gap-1.5">
+						{blog.tags.slice(0, 3).map((t) => (
+							<span key={t} className="chip border border-ink/20 text-zinc-500">
+								#{t}
+							</span>
+						))}
+					</div>
 				</div>
-				<h3 className="font-display text-xl md:text-2xl text-zinc-800 dark:text-zinc-100 mb-2 tracking-tight">
-					{blog.title}
-				</h3>
-				<p className="text-xs text-zinc-500 dark:text-zinc-400">
-					{formatDate(blog.published_at)}
-				</p>
+				<span className="btn-line">Read the note →</span>
 			</div>
 		</div>
 	);
@@ -103,20 +113,23 @@ function BlogCard({ blog, index, onClick }) {
 	return (
 		<div
 			ref={ref}
-			className="fade-up bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-2xl p-6 card-hover cursor-pointer"
+			className="fade-up drafted plate p-6 cursor-pointer"
 			onClick={onClick}
+			onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onClick())}
+			role="button"
+			tabIndex={0}
 		>
 			<div className="flex flex-wrap gap-1.5 mb-3">
 				{blog.tags.slice(0, 2).map((t) => (
 					<span
 						key={t}
-						className="chip bg-accent/10 text-accent text-xs py-0.5 px-2.5"
+						className="chip border border-ink/20 text-zinc-500"
 					>
-						{t}
+						#{t}
 					</span>
 				))}
 			</div>
-			<h3 className="font-semibold text-zinc-800 dark:text-zinc-100 mb-2 leading-snug">
+			<h3 className="font-display text-2xl text-ink mb-2 leading-snug">
 				{blog.title}
 			</h3>
 			<p className="text-xs text-zinc-500 dark:text-zinc-400">
@@ -129,7 +142,6 @@ function BlogCard({ blog, index, onClick }) {
 export default function Blogs() {
 	const { data: allBlogs, loading, error } = useFetch(getBlogs);
 	const [selected, setSelected] = useState(null);
-	const titleRef = useFadeIn(0);
 
 	// The public endpoint also returns drafts, so only show published posts.
 	const blogs = (allBlogs || [])
@@ -139,12 +151,12 @@ export default function Blogs() {
 
 	return (
 		<section id="blogs" className="py-24 px-6 max-w-6xl mx-auto">
-			<div ref={titleRef} className="fade-up mb-16">
-				<p className="section-label">/blog</p>
-				<h2 className="font-display text-4xl md:text-5xl text-zinc-800 dark:text-zinc-100 tracking-tight">
-					Writing
-				</h2>
-			</div>
+			<SheetHeader
+				no="09"
+				mark="N"
+				kicker="Field notes"
+				title="Notes from the workshop"
+			/>
 
 			{loading ? (
 				<div className="space-y-4">

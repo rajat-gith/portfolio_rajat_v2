@@ -4,15 +4,15 @@ import { useFadeIn } from '../hooks/useFadeIn'
 import { getSocialProfiles } from '../services/api'
 import { Skeleton } from './Skeleton'
 import { SectionStatus } from './SectionStatus'
+import { SheetHeader, Note } from './Sheet'
+import { Stage } from './Stage'
 
 const SOCIALS = [
-  { key: 'linkedin_url', label: 'LinkedIn', icon: 'in' },
-  { key: 'github_url', label: 'GitHub', icon: '⌥' },
-  { key: 'twitter_url', label: 'Twitter / X', icon: '𝕏' },
+  { key: 'linkedin_url', label: 'LinkedIn', code: 'IN' },
+  { key: 'github_url', label: 'GitHub', code: 'GH' },
+  { key: 'twitter_url', label: 'X / Twitter', code: 'X' },
+  { key: 'other_url', labelKey: 'other_label', label: 'Other', code: 'LC' },
 ]
-
-const card =
-  'bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-xl card-hover'
 
 // Clipboard API needs a secure context (https/localhost); fall back otherwise.
 async function copyText(text) {
@@ -34,7 +34,7 @@ async function copyText(text) {
 }
 
 function EmailPanel({ email }) {
-  const ref = useFadeIn(100)
+  const ref = useFadeIn(60)
   const [copied, setCopied] = useState(false)
 
   const onCopy = async () => {
@@ -45,96 +45,92 @@ function EmailPanel({ email }) {
   }
 
   return (
-    <div ref={ref} className="fade-up relative overflow-hidden bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-2xl p-8">
-      <div className="absolute top-0 right-0 w-56 h-56 bg-accent/5 rounded-full -translate-y-1/2 translate-x-1/2 pointer-events-none" />
+    <div ref={ref} className="fade-up drafted plate p-7 md:p-8">
+      <p className="sheet-label">Primary channel</p>
+      <p className="mt-3 font-display text-[2rem] md:text-[2.6rem] leading-tight tracking-tight text-ink break-all select-all">{email}</p>
+      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Roles, collaborations, or a good backend problem. I reply to every one.</p>
 
-      <div className="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center text-accent text-xl mb-6">✉</div>
-      <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400 mb-2">Email me</p>
-      <p className="font-display text-2xl md:text-3xl text-zinc-800 dark:text-zinc-100 tracking-tight break-all mb-2 select-all">
-        {email}
-      </p>
-      <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-8">
-        The best way to reach me. I'll reply as soon as I can.
-      </p>
-
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={onCopy}
-          className="px-5 py-2.5 bg-accent text-white text-sm font-semibold rounded-xl hover:bg-accent-hover transition-colors btn-click shadow-md shadow-accent/20"
-          aria-live="polite"
-        >
+      <div className="mt-7 flex flex-wrap gap-3">
+        <button type="button" onClick={onCopy} className="btn-red" aria-live="polite">
           {copied ? 'Copied ✓' : 'Copy email'}
         </button>
-        <a
-          href={`mailto:${email}`}
-          className="px-5 py-2.5 bg-light-bg2 dark:bg-dark-bg2 border border-light-border dark:border-dark-border text-zinc-700 dark:text-zinc-300 text-sm font-semibold rounded-xl hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors btn-click"
-        >
-          Open email app ↗
+        <a href={`mailto:${email}`} className="btn-line">
+          Open mail app ↗
         </a>
       </div>
     </div>
   )
 }
 
-// Own component so its fade-in hook runs when it mounts (after data loads).
-function ContactLinks({ social, links, heading }) {
-  const ref = useFadeIn(200)
+function ContactLinks({ social, links }) {
+  const ref = useFadeIn(120)
   return (
     <div ref={ref} className="fade-up">
-      <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400 mb-4">{heading}</p>
-      <div className="space-y-3">
-        {links.map(s => (
-          <a key={s.key} href={social[s.key]} target="_blank" rel="noreferrer" className={`${card} flex items-center gap-4 p-4 group`}>
-            <span className="w-10 h-10 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-600 dark:text-zinc-400 group-hover:bg-accent group-hover:text-white transition-colors flex-shrink-0">
-              {s.icon}
-            </span>
-            <span className="flex-1 text-sm font-medium text-zinc-700 dark:text-zinc-300 group-hover:text-accent transition-colors">{s.label}</span>
-            <span className="text-zinc-400 group-hover:text-accent transition-colors">↗</span>
-          </a>
+      <p className="sheet-label mb-4">Other frequencies</p>
+      <ul className="border-t border-ink/25">
+        {links.map((s) => (
+          <li key={s.key}>
+            <a
+              href={social[s.key]}
+              target="_blank"
+              rel="noreferrer"
+              className="group flex items-center gap-4 py-3.5 border-b border-ink/25 hover:border-accent transition-colors"
+            >
+              <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full border border-ink/40 font-mono text-[11px] text-ink group-hover:bg-accent group-hover:border-accent group-hover:text-white dark:group-hover:text-dark-bg transition-colors">
+                {s.code}
+              </span>
+              <span className="flex-1 text-[15px] font-medium text-ink group-hover:text-accent transition-colors">
+                {(s.labelKey && social[s.labelKey]) || s.label}
+              </span>
+              <span className="font-mono text-zinc-400 group-hover:text-accent group-hover:translate-x-0.5 transition">↗</span>
+            </a>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   )
 }
 
 export default function Contact() {
   const { data: social, loading, error } = useFetch(getSocialProfiles)
-  const titleRef = useFadeIn(0)
 
-  const links = SOCIALS.filter(s => social?.[s.key])
+  const links = SOCIALS.filter((s) => social?.[s.key])
   const hasAnything = social?.email || links.length > 0
 
   return (
     <section id="contact" className="py-24 px-6 max-w-6xl mx-auto">
-      <div ref={titleRef} className="fade-up mb-16">
-        <p className="section-label">/contact</p>
-        <h2 className="font-display text-4xl md:text-5xl text-zinc-800 dark:text-zinc-100 tracking-tight">
-          Let's talk
-        </h2>
-        <p className="mt-4 text-zinc-500 dark:text-zinc-400 max-w-md">
-          Whether it's a project, a question, or just a hello — my inbox is always open.
-        </p>
-      </div>
+      <SheetHeader
+        no="11"
+        mark="V"
+        kicker="Open a channel"
+        title={
+          <>
+            Suit's built. <span className="italic text-accent">What's next?</span>
+          </>
+        }
+        intro="If you're hiring for backend, platform or integration work, or you just want to talk shop, this is where to reach me."
+      />
 
-      {loading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-8">
-          <Skeleton className="h-72" />
-          <div className="space-y-3">
-            {[1, 2, 3].map(i => <Skeleton key={i} className="h-16" />)}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-10 items-end">
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-[3fr_2fr] gap-8">
+            <Skeleton className="h-64" />
+            <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-12" />)}</div>
           </div>
-        </div>
-      ) : !hasAnything ? (
-        <SectionStatus error={error} empty="Contact details coming soon." />
-      ) : (
-        <div className={`grid grid-cols-1 gap-8 ${social?.email ? 'lg:grid-cols-[3fr_2fr]' : ''}`}>
-          {social?.email && <EmailPanel email={social.email} />}
+        ) : !hasAnything ? (
+          <SectionStatus error={error} empty="Contact details coming soon." />
+        ) : (
+          <div className={`grid grid-cols-1 gap-8 ${social?.email ? 'md:grid-cols-[3fr_2fr]' : ''}`}>
+            {social?.email && <EmailPanel email={social.email} />}
+            {links.length > 0 && <ContactLinks social={social} links={links} />}
+          </div>
+        )}
 
-          {links.length > 0 && (
-            <ContactLinks social={social} links={links} heading={social?.email ? 'Or find me on' : 'Find me on'} />
-          )}
+        <div className="relative mx-auto w-full max-w-[300px]">
+          <Stage name="contact" className="h-[340px] lg:h-[380px]" />
+          <Note className="absolute top-0 right-0 text-right max-w-[9rem]">say hi. he waves back.</Note>
         </div>
-      )}
+      </div>
     </section>
   )
 }

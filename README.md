@@ -4,29 +4,44 @@ A modern personal portfolio built with **React (Vite)** + **Tailwind CSS**.
 
 ## Features
 
-- 🌗 Dark / Light mode (respects system preference)
-- ✨ "Ask AI about me" chat, answered from the CMS profile data
-- 📡 Content served by the CMS backend public API (`/src/services/api.js`)
-- 🎨 Scroll-triggered fade-in animations
-- 📊 Scroll progress indicator
-- 👀 Visitor counter (localStorage)
-- ⚡ Reaction time mini-game
-- 📝 Blog viewer with HTML rendering
-- 📱 Fully responsive / mobile-first
-- ♿ Accessible markup
+- 📐 **MK-V: The Build Log**: the site is drawn as a set of engineering sheets
+  (drafting grid, title blocks, a bill of materials, handwritten margin notes)
+- 🧍 **3D builder** (three.js, toon-shaded, ink outlines) who travels down the
+  page: he hops between chapters, then flies once he has boots. Every role in
+  the Work section bolts on an armor plate as you scroll past it
+- 📖 Personal story chapters (MK-I → MK-III) in `src/story/story.js`
+- 🔢 Achievement numbers in CMS text ("95%", "1,000+", "30-minute") are
+  highlighted automatically
+- ⚡ Fast first paint: three.js loads in its own chunk once the page is idle;
+  CMS responses are cached in localStorage and refreshed in the background
+- 🌗 Light (drafting paper) / dark (workshop at night) themes, no flash on load
+- 💬 "Ask VEDA": chat answered from the CMS profile data
+- 🎮 Training room: five small games
+- ♿ Reduced-motion, data-saver and no-WebGL visitors get a drawn schematic
+  instead of 3D
 
 ## Sections
 
-| Section    | Description                              |
-|------------|------------------------------------------|
-| Hero       | Name, role, about, CTA, social links     |
-| Experience | Zig-zag timeline with tech chips         |
-| Skills     | Grouped by category with level dots      |
-| Projects   | Featured card + grid of projects         |
-| Education  | Degree cards + certifications            |
-| Blog       | Published posts with HTML modal viewer   |
-| Game       | Reaction time tester                     |
-| Contact    | Social links + contact form              |
+| Sheet | Section     | Source                                           |
+|-------|-------------|--------------------------------------------------|
+| 00    | Hero        | `story.js` (name, tagline, spec plate) + CMS     |
+| 01–03 | Story       | `story.js` chapters MK-I to MK-III               |
+| 04    | Work        | CMS experience, oldest first, one plate per role |
+| 05    | Builds      | CMS projects                                     |
+| 06    | Systems     | CMS skills, as power cells                       |
+| 07    | Record      | CMS education + certifications                   |
+| 08    | Beyond      | CMS awards, activities, languages, interests     |
+| 09    | Notes       | CMS blog                                         |
+| 10    | Play        | Games                                            |
+| 11    | Contact     | CMS social profile                               |
+
+### Editing the story
+
+Personal copy (chapters, spec plate numbers, margin notes, plate names) lives in
+`src/story/story.js`. The 3D figure, armor and props are built from primitives in
+`src/three/figure.js`; poses and movement are in `src/three/companion.js`. Pages
+mark where he stands with `<Stage name="…">` (`data-stage`), and Work cards
+with `data-plate="n"`.
 
 ## Quick Start
 
@@ -137,8 +152,13 @@ src/
 │   └── useScrollSpy.js    # Active nav section tracking
 ├── services/
 │   └── api.js             # CMS public API client + normalisers
+├── story/
+│   └── story.js           # personal story copy
+├── three/
+│   ├── figure.js          # the 3D builder, armor and props
+│   └── companion.js       # scene, stages, poses, armor-by-scroll
 ├── utils/
-│   └── visitors.js        # localStorage visit counter
+│   └── highlight.jsx      # metric highlighting
 ├── App.jsx
 ├── main.jsx
 └── index.css              # Tailwind + custom CSS layers
@@ -156,3 +176,4 @@ matching `normalize*` function in `/src/services/api.js`; components don't need 
 - [Tailwind CSS 3](https://tailwindcss.com)
 - [@tailwindcss/typography](https://tailwindcss.com/docs/typography-plugin) — blog prose styling
 - [React Router v6](https://reactrouter.com) (included, ready to extend)
+- [three.js](https://threejs.org): the 3D builder, lazy-loaded

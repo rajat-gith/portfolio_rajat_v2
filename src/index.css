@@ -2,36 +2,173 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ─── Theme ───────────────────────────────────────────────────────────────────
+   Light is drafting paper with red ink; dark is the workshop at night.
+   Space-separated RGB so Tailwind can add opacity: bg-accent/10 etc. */
+:root {
+  --accent: 184 38 43;        /* hot-rod red */
+  --accent-hover: 150 28 33;
+  --gold: 160 112 24;         /* brass, dark enough to read on paper */
+  --reactor: 36 150 190;
+  --turquoise: 30 140 128;
+  --ink: 33 29 24;
+  --grid-major: rgba(110, 85, 50, 0.075);
+  --grid-minor: rgba(110, 85, 50, 0.035);
+  --paper: #f3efe6;
+  color-scheme: light;
+}
+
+.dark {
+  --accent: 236 88 74;
+  --accent-hover: 248 118 104;
+  --gold: 226 180 92;
+  --reactor: 140 225 255;
+  --turquoise: 86 204 188;
+  --ink: 238 232 222;
+  --grid-major: rgba(255, 236, 210, 0.045);
+  --grid-minor: rgba(255, 236, 210, 0.02);
+  --paper: #12110f;
+  color-scheme: dark;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 76px;
   }
 
   body {
-    font-family: 'DM Sans', sans-serif;
-    @apply bg-light-bg text-zinc-800 dark:bg-dark-bg dark:text-zinc-100;
+    font-family: 'DM Sans', system-ui, sans-serif;
+    @apply bg-light-bg text-zinc-800 dark:bg-dark-bg dark:text-zinc-100 antialiased;
+    /* Drafting grid: 24px minor squares, 96px major. Scrolls with the page so
+       the browser can paint it once instead of on every scroll. */
+    background-image:
+      linear-gradient(var(--grid-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+      linear-gradient(var(--grid-minor) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
+    background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+    background-position: -1px -1px;
     transition: background-color 0.3s ease, color 0.3s ease;
   }
 
   ::selection {
-    background-color: #c8502a33;
-    color: #c8502a;
+    background-color: rgb(var(--accent) / 0.2);
+    color: rgb(var(--accent));
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 3px;
   }
 }
 
 @layer components {
-  /* Scroll progress bar */
+  /* ── Scroll ruler ─────────────────────────────────────────────────────────── */
   #scroll-progress {
     position: fixed;
     top: 0;
     left: 0;
-    height: 2.5px;
-    background: #c8502a;
+    height: 3px;
+    background: rgb(var(--accent));
     z-index: 9999;
-    transition: width 0.1s linear;
+    transform-origin: 0 50%;
+    will-change: transform;
   }
 
-  /* Animated underline links */
+  /* ── Small mono label used for sheet numbers, dates, part numbers ─────────── */
+  .sheet-label {
+    @apply font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400;
+  }
+
+  /* Handwritten margin notes */
+  .hand {
+    font-family: 'Kalam', cursive;
+    @apply text-accent;
+  }
+
+  /* ── Metric highlight: a marker stroke under the numbers that matter ─────── */
+  .metric {
+    font-weight: 600;
+    color: rgb(var(--ink));
+    background-image: linear-gradient(
+      transparent 58%,
+      rgb(var(--accent) / 0.2) 58%,
+      rgb(var(--accent) / 0.2) 92%,
+      transparent 92%
+    );
+    padding: 0 2px;
+    margin: 0 -2px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  /* ── Paper card ───────────────────────────────────────────────────────────── */
+  .plate {
+    @apply relative bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border;
+    border-radius: 4px;
+  }
+
+  /* Crop marks: four corner ticks that slide out and turn red on hover.
+     One pseudo-element, eight gradients (two strokes per corner). */
+  .drafted {
+    position: relative;
+  }
+  .drafted::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+    pointer-events: none;
+    --c: rgb(var(--ink) / 0.35);
+    --l: 12px;
+    background:
+      linear-gradient(var(--c), var(--c)) top left / var(--l) 1px no-repeat,
+      linear-gradient(var(--c), var(--c)) top left / 1px var(--l) no-repeat,
+      linear-gradient(var(--c), var(--c)) top right / var(--l) 1px no-repeat,
+      linear-gradient(var(--c), var(--c)) top right / 1px var(--l) no-repeat,
+      linear-gradient(var(--c), var(--c)) bottom left / var(--l) 1px no-repeat,
+      linear-gradient(var(--c), var(--c)) bottom left / 1px var(--l) no-repeat,
+      linear-gradient(var(--c), var(--c)) bottom right / var(--l) 1px no-repeat,
+      linear-gradient(var(--c), var(--c)) bottom right / 1px var(--l) no-repeat;
+    opacity: 0;
+    transition: inset 0.25s ease, opacity 0.2s ease;
+  }
+  .drafted:hover::after,
+  .drafted:focus-within::after {
+    inset: -11px;
+    opacity: 1;
+    --c: rgb(var(--accent));
+  }
+
+  /* ── Buttons: flat plates with a hard edge, no glow ───────────────────────── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold border transition-colors;
+    border-radius: 3px;
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn-red {
+    @apply btn bg-accent border-accent text-white hover:bg-accent-hover hover:border-accent-hover;
+  }
+  .dark .btn-red {
+    @apply text-dark-bg;
+  }
+  .btn-ink {
+    @apply btn bg-ink border-ink text-light-bg hover:bg-accent hover:border-accent;
+  }
+  .dark .btn-ink {
+    @apply text-dark-bg hover:text-dark-bg;
+  }
+  .btn-line {
+    @apply btn bg-transparent border-ink/30 text-ink hover:border-accent hover:text-accent;
+  }
+
+  .btn-click:active {
+    transform: scale(0.97);
+  }
+
+  /* Underline that draws in on hover */
   .link-underline {
     position: relative;
     text-decoration: none;
@@ -50,78 +187,103 @@
     width: 100%;
   }
 
-  /* Card hover lift */
+  /* Kept for components that still use it: no lift, just a border change. */
   .card-hover {
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    transition: border-color 0.2s ease;
   }
   .card-hover:hover {
-    transform: translateY(-4px);
+    border-color: rgb(var(--accent) / 0.5);
   }
 
-  /* Button click scale */
-  .btn-click:active {
-    transform: scale(0.95);
-  }
-
-  /* Fade in animation */
+  /* ── Entry motion: short and small. Content never waits on it. ────────────── */
   .fade-up {
     opacity: 0;
-    transform: translateY(22px);
-    transition: opacity 0.6s ease, transform 0.6s ease;
+    transform: translateY(10px);
+    transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
   .fade-up.in-view {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 
-  /* Chip tag */
+  /* Tag */
   .chip {
-    @apply inline-flex items-center px-3 py-1 rounded-full text-xs font-medium tracking-wide;
+    @apply inline-flex items-center px-2 py-0.5 font-mono text-[11px] tracking-wide;
+    border-radius: 2px;
   }
 
-  /* Timeline connector */
-  .timeline-line {
-    position: absolute;
-    left: 50%;
-    top: 0;
-    bottom: 0;
-    width: 1px;
-    background: linear-gradient(to bottom, transparent, #c8502a44, transparent);
-    transform: translateX(-50%);
+  /* ── Stage: where the 3D builder stands. The schematic shows until 3D is ready. */
+  .stage-schematic {
+    transition: opacity 0.6s ease;
+  }
+  .has-3d .stage-schematic {
+    opacity: 0;
+  }
+  .turntable-spin {
+    animation: turntable 7s linear infinite;
+  }
+  @keyframes turntable {
+    to {
+      stroke-dashoffset: -70;
+    }
   }
 
-  /* Prose customization for dark mode */
+  /* Dimension line: |<—— label ——>| */
+  .dim-line {
+    @apply relative flex items-center gap-3 sheet-label;
+  }
+  .dim-line::before,
+  .dim-line::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.4;
+  }
+
+  /* Prose in the blog modal */
   .dark .prose h1, .dark .prose h2, .dark .prose h3 {
-    color: #f0ede8;
+    color: #efe9df;
   }
   .dark .prose p, .dark .prose li {
-    color: #a09d96;
+    color: #aaa294;
   }
-  .dark .prose a {
-    color: #c8502a;
+  .prose a {
+    color: rgb(var(--accent));
   }
   .dark .prose strong {
-    color: #e0ddd8;
+    color: #e6e0d6;
   }
   .dark .prose code {
-    color: #c8502a;
-    background: #2e2c28;
-    border-radius: 4px;
+    color: rgb(var(--accent));
+    background: #2a2722;
+    border-radius: 3px;
     padding: 1px 5px;
   }
 }
 
 @layer utilities {
   .font-display {
-    font-family: 'Instrument Serif', serif;
+    font-family: 'Instrument Serif', Georgia, serif;
   }
-  .text-accent {
-    color: #c8502a;
+  /* Outlined numerals for the MK marks */
+  .text-outline {
+    color: transparent;
+    -webkit-text-stroke: 1.2px rgb(var(--ink) / 0.55);
   }
-  .bg-accent {
-    background-color: #c8502a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
-  .border-accent {
-    border-color: #c8502a;
+  .fade-up {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

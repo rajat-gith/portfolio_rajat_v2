@@ -2,6 +2,7 @@ import { ThemeProvider } from './context/ThemeContext'
 import ScrollProgress from './components/ScrollProgress'
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
+import Story from './components/Story'
 import Experience from './components/Experience'
 import Skills from './components/Skills'
 import Projects from './components/Projects'
@@ -11,68 +12,40 @@ import Blogs from './components/Blogs'
 import Contact from './components/Contact'
 import GameHub from './components/games/GameHub'
 import Footer from './components/Footer'
-import { BackToTop, VisitorBadge } from './components/Floating'
+import Companion from './components/Companion'
+import { BackToTop } from './components/Floating'
 import AskAI from './components/AskAI'
 
+// Sheet order: 00 index → 01–03 story → 04 work → 05 builds → 06 systems →
+// 07 record → 08 commendations → 09 notes → 10 training → 11 contact.
 export default function App() {
   return (
     <ThemeProvider>
+      <a
+        href="#experience"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] btn-ink"
+      >
+        Skip to work experience
+      </a>
       <ScrollProgress />
       <Navbar />
 
       <main>
         <Hero />
-
-        {/* Divider */}
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="h-px bg-gradient-to-r from-transparent via-light-border dark:via-dark-border to-transparent" />
-        </div>
-
+        <Story />
         <Experience />
-
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="h-px bg-gradient-to-r from-transparent via-light-border dark:via-dark-border to-transparent" />
-        </div>
-
-        <Skills />
-
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="h-px bg-gradient-to-r from-transparent via-light-border dark:via-dark-border to-transparent" />
-        </div>
-
         <Projects />
-
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="h-px bg-gradient-to-r from-transparent via-light-border dark:via-dark-border to-transparent" />
-        </div>
-
+        <Skills />
         <Education />
-
-        {/* Renders its own divider; hidden when the CMS has no extras */}
         <Extras />
-
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="h-px bg-gradient-to-r from-transparent via-light-border dark:via-dark-border to-transparent" />
-        </div>
-
         <Blogs />
-
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="h-px bg-gradient-to-r from-transparent via-light-border dark:via-dark-border to-transparent" />
-        </div>
-
         <GameHub />
-
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="h-px bg-gradient-to-r from-transparent via-light-border dark:via-dark-border to-transparent" />
-        </div>
-
         <Contact />
       </main>
 
       <Footer />
+      <Companion />
       <BackToTop />
-      <VisitorBadge />
       <AskAI />
     </ThemeProvider>
   )
